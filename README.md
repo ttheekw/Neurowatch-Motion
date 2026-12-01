@@ -178,10 +178,11 @@ socket directories are private (0700), sockets and secret files owner-only (0600
 local named pipes and DPAPI-protected keys. QUIC binds its TLS certificate to the same plugin key.
 The host must approve that key and permissions before sending media or credentials.
 
-Packaged NeuroWatch starts its own included daemon and preapproves its local key. It manages
-only that child. An external daemon is never killed by the recorder. A managed child also exits
-when its parent dies. Up to 1024 camera bindings may be attached per session, subject to actual
-CPU/decoder capacity; callbacks and media are bounded.
+NeuroWatch's packages don't include Motion: install it from this repository's
+[releases](#download), then in NeuroWatch choose **Plugins → Add Plugin → Local socket**, which
+finds it at its default address, and approve its key. The recorder never starts or stops the
+daemon. Up to 1024 camera bindings may be attached per session, subject to actual CPU/decoder
+capacity; callbacks and media are bounded.
 
 ## Access codes
 

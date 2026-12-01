@@ -1126,6 +1126,8 @@ impl Run {
                 state: self.state,
                 detail: self.detail.clone(),
                 fps: self.fps,
+                // No rate to hold to: only hosted plugins report a target.
+                target_fps: None,
                 frames: self.frames,
                 decoder,
                 figures: vec![],

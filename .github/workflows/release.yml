@@ -254,7 +254,7 @@ jobs:
             --repo "$GITHUB_REPOSITORY" \
             --verify-tag \
             --title "NeuroWatch Motion $RELEASE_TAG" \
-            --notes "The motion detection plugin for NeuroWatch. Packaged NeuroWatch already includes it; download this to run it on another computer or before the next NeuroWatch release. Installation: https://github.com/$GITHUB_REPOSITORY#download" \
+            --notes "The motion detection plugin for NeuroWatch. NeuroWatch's packages don't include it: install it beside NeuroWatch (or on another computer) and add it in Plugins. Installation: https://github.com/$GITHUB_REPOSITORY#download" \
             --generate-notes \
             "${prerelease[@]}" \
             dist/release/*
