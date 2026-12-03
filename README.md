@@ -17,8 +17,8 @@ are optional.
 ## Download
 
 The [release workflow](.github/workflows/release.yml) builds packages with their own GStreamer
-and FFmpeg decoders. The links below become available after the first successful release;
-until then, [build from source](#run-from-source).
+and FFmpeg decoders. Each link below downloads that file from the latest release; to build it
+yourself instead, see [Run from source](#run-from-source).
 
 | System | Download |
 |---|---|
