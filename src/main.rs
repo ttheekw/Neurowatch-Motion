@@ -37,6 +37,8 @@ salted PBKDF2 hashes; a running daemon applies changes within 2 s.
   list PATH             names and limits (codes cannot be shown)";
 
 fn main() -> anyhow::Result<()> {
+    // Before any thread: glibc's malloc settings are process-wide.
+    nw_motion::memory::configure();
     use_release_gstreamer();
     if std::env::args().nth(1).as_deref() == Some("access-codes") {
         return access_codes(std::env::args().skip(2).collect());
@@ -124,6 +126,7 @@ fn main() -> anyhow::Result<()> {
         access_codes = access.restricted(),
         "nw-motion starting"
     );
+    nw_motion::memory::report();
     let identity = identity.unwrap_or_else(|| {
         std::env::var_os("XDG_STATE_HOME")
             .or_else(|| std::env::var_os("LOCALAPPDATA"))
