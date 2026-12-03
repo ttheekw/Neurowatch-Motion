@@ -8,10 +8,11 @@ sends it the cameras' compressed H.264/H.265 video; it decodes and analyses that
 answers with motion events and drawings (the boxes on the live wall). The recorder never decodes
 video for it. ONVIF camera events stay in NeuroWatch.
 
-NeuroWatch's own packages already include this plugin and start it automatically. For normal
-local motion detection, install and open NeuroWatch: there is no daemon command or socket to
-configure. The standalone installers here also start automatically in **local mode**. Use them
-for a separately installed version; remote hosting and [access codes](#access-codes) are optional.
+NeuroWatch's packages don't include this plugin (since NeuroWatch 0.1.8) and NeuroWatch never
+starts it: install it from the downloads below, then add it in NeuroWatch under **Plugins → Add
+Plugin → Local** and approve its key. The installers start it automatically in **local mode**,
+with no daemon command or socket to configure; remote hosting and [access codes](#access-codes)
+are optional.
 
 ## Download
 
@@ -82,11 +83,10 @@ made by this repository's release workflow for a version tag.
 
 ### Local mode (default)
 
-NeuroWatch's included plugin is started and approved by the main app automatically. The
-standalone daemon listens locally by default and is detected in **Plugins → Add Plugin → Local**;
-no address needs entering. Approve a separately installed plugin and choose its cameras there.
-Local discovery does not bypass the app's approval or camera-binding controls. It can coexist
-with the bundled daemon, which has its own socket. No network port is opened by the installers.
+The daemon listens locally by default and is detected in **Plugins → Add Plugin → Local**; no
+address needs entering. Approve it (check the key fingerprint it prints) and choose its cameras
+there. Local discovery does not bypass the app's approval or camera-binding controls. No network
+port is opened by the installers.
 
 On Linux, `systemctl --user status nw-motion` and `journalctl --user -u nw-motion` show the
 standalone service's status and logs. To opt out of automatic startup, use
@@ -179,7 +179,7 @@ local named pipes and DPAPI-protected keys. QUIC binds its TLS certificate to th
 The host must approve that key and permissions before sending media or credentials.
 
 NeuroWatch's packages don't include Motion: install it from this repository's
-[releases](#download), then in NeuroWatch choose **Plugins → Add Plugin → Local socket**, which
+[releases](#download), then in NeuroWatch choose **Plugins → Add Plugin → Local**, which
 finds it at its default address, and approve its key. The recorder never starts or stops the
 daemon. Up to 1024 camera bindings may be attached per session, subject to actual CPU/decoder
 capacity; callbacks and media are bounded.
@@ -234,8 +234,8 @@ daemon needs updating; adding a new server entry does not upgrade the executable
 
 Stop the older daemon, rebuild it (`cargo build --release` in this checkout), and start
 `target/release/nw-motion` again. Keep the new persistent identity file across later restarts.
-For a separately launched daemon, approve its displayed key and permissions in NeuroWatch's
-Plugins tab before it receives cameras. The included managed daemon is preapproved locally.
+Approve the daemon's displayed key and permissions in NeuroWatch's Plugins tab before it
+receives cameras.
 
 ## Cameras and dashboard
 
@@ -294,12 +294,6 @@ python3 -m unittest discover -s tests -p 'test_*.py' -v
 Tests include real x264 moving-ball video over the daemon protocol, settings, detector, event
 lifecycle and drawing behavior. Loopback motion qualification fixture remains available in
 NeuroWatch's `tests/fixtures/motion_rtsp.py` for isolated recorder integration.
-
-NeuroWatch keeps a separate release source snapshot at `crates/nw-motion`. When updating that
-snapshot, map this repository's `vendor/` dependency paths to the host workspace's analytics
-crates and omit the standalone `[workspace]` and profile declarations. Older versions of
-NeuroWatch's `sync_motion_plugin.py` only handle the former sibling-checkout paths and need
-that mapping updated before use.
 
 The separate [CPU motion evaluator](tools/motion-eval/README.md) compares the current
 detector with pinned SuBSENSE/PAWCS reference code and OpenCV MOG2/KNN on labeled
