@@ -271,9 +271,11 @@ unnecessarily. A spot that has differed from the background for 5 seconds become
 (`detector.rs` `STALE_MS`): something that stopped moving, or was in the first picture and then
 left, stops counting as motion instead of lingering for minutes and stretching every box to it.
 Each group of touching moving blocks gets its own box, fitted to the changed pixels in it rather than
-to the blocks, so it sits on the object rather than on the grid's lines. After every (re)start the
-background is the per-pixel median of the first second of pictures (nothing is reported meanwhile):
-learned from one picture, whatever was moving through it left a box behind for seconds.
+to the blocks, so it sits on the object rather than on the grid's lines. After every (re)start
+nothing is reported for a second, and a spot is background once it has held still that long: learned
+from one picture, or from what a spot showed most of that second, something moving through slowly
+left a box behind for seconds. Spots that changed keep learning, for at most 3 seconds
+(`LEARN_MS`), while the rest of the picture is already watched.
 
 ## Develop
 

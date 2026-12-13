@@ -12,11 +12,15 @@ const BLOCKS: usize = COLUMNS * ROWS;
 /// A pixel that has differed from the background this long is background:
 /// what stopped moving (or left the first picture) stops counting as motion.
 const STALE_MS: i64 = 5_000;
-/// After a (re)start, the background is the per-pixel median of this long of
-/// pictures, and nothing is reported meanwhile.
+/// After a (re)start nothing is reported for this long. A pixel that held still
+/// this long is background.
 const WARMUP_MS: i64 = 1_000;
-/// At most this many warm-up pictures are kept (a stalled clock ends it too).
+/// This many pictures end the warm-up too (a stalled clock).
 const WARMUP_PICTURES: usize = 25;
+/// A pixel that has not held still by then (leaves, a clock's digits) gets the
+/// median of what it showed.
+const LEARN_MS: i64 = 3_000;
+const LEARN_PICTURES: usize = 3 * WARMUP_PICTURES;
 
 #[derive(Debug, Clone, Default)]
 pub struct Sample {
@@ -30,11 +34,40 @@ pub struct Sample {
     pub blocks: Vec<u16>,
 }
 
+/// The background while it is learned, from the (re)start on.
+struct Learning {
+    from_ms: i64,
+    pictures: Vec<Vec<u8>>,
+    /// Per pixel: the value it holds, and since when.
+    held: Vec<(u8, i64)>,
+    warming_up: bool,
+}
+
+impl Learning {
+    fn new(pixels: Vec<u8>, now_ms: i64) -> Self {
+        Self {
+            from_ms: now_ms,
+            held: pixels.iter().map(|pixel| (*pixel, now_ms)).collect(),
+            pictures: vec![pixels],
+            warming_up: true,
+        }
+    }
+
+    fn add(&mut self, pixels: &[u8], now_ms: i64, threshold: u8) {
+        for (held, pixel) in self.held.iter_mut().zip(pixels) {
+            if pixel.abs_diff(held.0) > threshold {
+                *held = (*pixel, now_ms);
+            }
+        }
+        self.pictures.push(pixels.to_vec());
+    }
+}
+
 pub struct Detector {
     background: Vec<u16>,
-    /// Pictures since the (re)start, until the background is learned from them.
-    warmup: Vec<Vec<u8>>,
-    warmup_from: Option<i64>,
+    /// Pixels whose background is learned; the others are never motion.
+    known: Vec<bool>,
+    learning: Option<Learning>,
     /// Per pixel: since when it has differed from the background.
     changed_since: Vec<Option<i64>>,
     mask: Vec<bool>,
@@ -84,9 +117,9 @@ impl Detector {
             })
             .collect();
         Self {
-            background: Vec::new(),
-            warmup: Vec::new(),
-            warmup_from: None,
+            background: vec![0; W * H],
+            known: vec![false; W * H],
+            learning: None,
             changed_since: vec![None; W * H],
             mask,
             zones: raster
@@ -103,6 +136,66 @@ impl Detector {
             last_motion_ms: 0,
             active: false,
         }
+    }
+
+    /// Learns the background from this picture while any of it is unknown.
+    /// False during the warm-up, when there is nothing to compare with yet.
+    ///
+    /// A pixel is background once it has held still for `WARMUP_MS`. What it
+    /// showed most of the first second is not enough: something turning round
+    /// is slow there and covers a spot for most of it, and a box stayed on the
+    /// empty spot after it left. Only the pixels that changed wait longer.
+    fn learn(&mut self, pixels: &[u8], now_ms: i64) -> bool {
+        if self.learning.is_none() {
+            if self.known[0] {
+                return true; // learning ends with every pixel known
+            }
+            self.learning = Some(Learning::new(pixels.to_vec(), now_ms));
+            return false;
+        }
+        let Some(learning) = self.learning.as_mut() else {
+            return true;
+        };
+        learning.add(pixels, now_ms, self.threshold);
+        let elapsed = now_ms.saturating_sub(learning.from_ms);
+        let pictures = learning.pictures.len();
+        let mut values = Vec::with_capacity(pictures);
+        if learning.warming_up {
+            if elapsed < WARMUP_MS && pictures < WARMUP_PICTURES {
+                return false;
+            }
+            learning.warming_up = false;
+            for (i, (_, since)) in learning.held.iter().enumerate() {
+                if *since == learning.from_ms {
+                    self.background[i] = median(&learning.pictures, i, &mut values);
+                    self.known[i] = true;
+                }
+            }
+            if self.known.iter().all(|known| *known) {
+                self.learning = None;
+            }
+            return false;
+        }
+        let last = elapsed >= LEARN_MS || pictures >= LEARN_PICTURES;
+        let mut unknown = false;
+        for i in 0..W * H {
+            if self.known[i] {
+                continue;
+            }
+            if now_ms.saturating_sub(learning.held[i].1) >= WARMUP_MS {
+                self.background[i] = u16::from(pixels[i]) * 256;
+            } else if last {
+                self.background[i] = median(&learning.pictures, i, &mut values);
+            } else {
+                unknown = true;
+                continue;
+            }
+            self.known[i] = true;
+        }
+        if !unknown {
+            self.learning = None;
+        }
+        true
     }
 
     pub fn observe(&mut self, frame: &[u8], now_ms: i64) -> Result<Sample, &'static str> {
@@ -124,30 +217,20 @@ impl Detector {
                     / 4) as u8
             })
             .collect();
-        if self.background.is_empty() {
-            // The background is what each pixel shows most of a short while:
-            // learned from one picture, whatever moved through it stayed behind
-            // as a "change" (a box where nothing was) until it went stale.
-            let from = *self.warmup_from.get_or_insert(now_ms);
-            self.warmup.push(pixels);
-            if now_ms.saturating_sub(from) >= WARMUP_MS || self.warmup.len() >= WARMUP_PICTURES {
-                self.background = median(&self.warmup);
-                self.warmup.clear();
-                self.warmup_from = None;
-            }
+        if !self.learn(&pixels, now_ms) {
             return Ok(Sample::default());
         }
-        let mut changed: Vec<bool> = pixels
-            .iter()
-            .zip(&self.background)
-            .map(|(pixel, background)| pixel.abs_diff((background / 256) as u8) > self.threshold)
+        let mut changed: Vec<bool> = (0..W * H)
+            .map(|i| {
+                self.known[i]
+                    && pixels[i].abs_diff((self.background[i] / 256) as u8) > self.threshold
+            })
             .collect();
         // Detect lighting changes over the whole image, not just a tiny include
         // zone: otherwise a person filling that zone would always be suppressed.
         if changed.iter().filter(|v| **v).count() * 10 > pixels.len() * 6 {
-            self.background.clear();
-            self.warmup = vec![pixels];
-            self.warmup_from = Some(now_ms);
+            self.known.fill(false);
+            self.learning = Some(Learning::new(pixels, now_ms));
             self.changed_since.fill(None);
             self.candidate_ms = None;
             self.active = false;
@@ -175,6 +258,9 @@ impl Detector {
                 let block = (i / W / BLOCK) * COLUMNS + (i % W / BLOCK);
                 area[block] += 1;
                 movement[block] += u32::from(changed[i]);
+            }
+            if !self.known[i] {
+                continue;
             }
             let target = i32::from(pixels[i]) * 256;
             let current = i32::from(self.background[i]);
@@ -266,17 +352,12 @@ impl Detector {
     }
 }
 
-/// Per pixel, the middle value of the pictures, as a background.
-fn median(pictures: &[Vec<u8>]) -> Vec<u16> {
-    let mut values = Vec::with_capacity(pictures.len());
-    (0..W * H)
-        .map(|i| {
-            values.clear();
-            values.extend(pictures.iter().map(|picture| picture[i]));
-            values.sort_unstable();
-            u16::from(values[values.len() / 2]) * 256
-        })
-        .collect()
+/// The middle value of one pixel in the pictures, as a background.
+fn median(pictures: &[Vec<u8>], pixel: usize, values: &mut Vec<u8>) -> u16 {
+    values.clear();
+    values.extend(pictures.iter().map(|picture| picture[pixel]));
+    values.sort_unstable();
+    u16::from(values[values.len() / 2]) * 256
 }
 
 /// Touching moving blocks (sides or corners), numbered.
@@ -571,6 +652,116 @@ mod tests {
             "blocks away from the square: {:?}",
             sample.blocks
         );
+    }
+
+    /// Where the mock camera's ball was every 0.2 s around the top of its path
+    /// (left and top of its box, of 1), as failed `view-switch` runs recorded
+    /// it; the first two are the way out mirrored.
+    const TURN: [(f32, f32); 12] = [
+        (0.7188, 0.3400),
+        (0.6469, 0.2400),
+        (0.5875, 0.1500),
+        (0.5469, 0.0778),
+        (0.5250, 0.0278),
+        (0.5188, 0.0111),
+        (0.5281, 0.0222),
+        (0.5531, 0.0667),
+        (0.5938, 0.1333),
+        (0.6469, 0.2278),
+        (0.7094, 0.3389),
+        (0.7812, 0.4556),
+    ];
+
+    /// The ball `at_ms` into `TURN` (then straight on), and its box.
+    fn turning_ball(at_ms: i64) -> (Vec<u8>, [f32; 4]) {
+        let step = at_ms as f32 / 200.0;
+        let from = (step as usize).min(TURN.len() - 2);
+        let part = step - from as f32;
+        let ((ax, ay), (bx, by)) = (TURN[from], TURN[from + 1]);
+        let (x, y) = (ax + (bx - ax) * part, ay + (by - ay) * part);
+        let (w, h) = (0.0563, 0.1);
+        let mut frame = vec![16; WIDTH * HEIGHT];
+        for row in 0..HEIGHT {
+            for column in 0..WIDTH {
+                let dx = ((column as f32 + 0.5) / WIDTH as f32 - x - w / 2.0) / (w / 2.0);
+                let dy = ((row as f32 + 0.5) / HEIGHT as f32 - y - h / 2.0) / (h / 2.0);
+                if dx * dx + dy * dy <= 1.0 {
+                    frame[row * WIDTH + column] = 90;
+                }
+            }
+        }
+        (frame, [x, y, w, h])
+    }
+
+    #[test]
+    fn something_turning_round_in_the_first_second_leaves_no_ghost() {
+        // Slow at its turning point, the ball covered one spot for most of the
+        // warm-up: the median learned the ball there, and a box stayed on the
+        // empty spot for STALE_MS (nine `view-switch` runs, 2026-12-13). So at
+        // every moment of the turn the detector may start at, and each rate:
+        for interval in [100, 200, 333] {
+            let (mut pictures, mut boxed) = (0, 0);
+            for start in (0..1_200).step_by(20) {
+                let mut detector = Detector::new(&config());
+                let mut at = 0;
+                while start + at <= 2_200 {
+                    let (frame, [x, y, w, h]) = turning_ball(start + at);
+                    let sample = detector.observe(&frame, at).unwrap();
+                    for [bx, by, bw, bh] in &sample.boxes {
+                        // The check's slack around the ball, 0.03.
+                        assert!(
+                            bx - 0.03 < x + w
+                                && x - 0.03 < bx + bw
+                                && by - 0.03 < y + h
+                                && y - 0.03 < by + bh,
+                            "every {interval} ms from {start}: a box at {bx}, {by} on nothing \
+                             {at} ms after the start, the ball is at {x}, {y}"
+                        );
+                    }
+                    pictures += usize::from(at > LEARN_MS / 2);
+                    boxed += usize::from(at > LEARN_MS / 2 && !sample.boxes.is_empty());
+                    at += interval;
+                }
+            }
+            assert!(
+                boxed * 2 > pictures,
+                "every {interval} ms: the ball itself had a box on only {boxed} of {pictures}"
+            );
+        }
+    }
+
+    #[test]
+    fn something_moving_on_one_spot_is_motion_once_learning_ends() {
+        // Its pixels never hold still, so they wait for LEARN_MS, not for ever;
+        // anything moving elsewhere is boxed from the end of the warm-up.
+        let sway = |step: i64| square_at(100 + [0, 12, 24, 12][(step % 4) as usize]);
+        let mut detector = Detector::new(&config());
+        let mut boxed = false;
+        for step in 0..=(LEARN_MS + 1_000) / 200 {
+            boxed |= !detector
+                .observe(&sway(step), step * 200)
+                .unwrap()
+                .boxes
+                .is_empty();
+        }
+        assert!(
+            boxed,
+            "nothing boxed {} ms after the start",
+            LEARN_MS + 1_000
+        );
+
+        let mut detector = Detector::new(&config());
+        let last = WARMUP_MS / 200;
+        for step in 0..=last {
+            detector.observe(&sway(step), step * 200).unwrap();
+        }
+        let mut both = sway(last + 1);
+        for (pixel, other) in both.iter_mut().zip(square_at(240)) {
+            *pixel = (*pixel).max(other);
+        }
+        let sample = detector.observe(&both, (last + 1) * 200).unwrap();
+        assert_eq!(sample.boxes.len(), 1, "{:?}", sample.boxes);
+        assert!(sample.boxes[0][0] > 0.7, "{:?}", sample.boxes);
     }
 
     #[test]
