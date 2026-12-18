@@ -247,9 +247,9 @@ jobs:
       # installs only stable releases, so the verifier accepts only
       # vMAJOR.MINOR.PATCH tags: a pre-release (a tag with a suffix, such as
       # v0.3.3-rc.1) is not checked, with a notice on the run's page, and is
-      # published as before. Until neurowatch.ref names a NeuroWatch commit
-      # that has the verifier, the check is skipped with a notice too; once it
-      # does, the check runs and a failure publishes nothing.
+      # published as before. If neurowatch.ref names a NeuroWatch commit
+      # without the verifier, the check is skipped with a notice too.
+      # Otherwise the check runs, and a failure publishes nothing.
       - name: Check out NeuroWatch for its release verifier
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
