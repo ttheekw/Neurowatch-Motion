@@ -155,7 +155,7 @@ class ReleaseWorkflowTests(unittest.TestCase):
             # releases) and is still published, even with the verifier present.
             calls.unlink()
             cargo.write_text('#!/bin/sh\nprintf \'%s\\n\' "$@" > "$CARGO_CALLS"\nexit 1\n')
-            for tag in ("v0.3.3-rc.1", "v1.2.3-beta"):
+            for tag in ("v1.2.3-rc.1", "v1.2.3-beta"):
                 env["RELEASE_TAG"] = tag
                 pre = run()
                 self.assertEqual(pre.returncode, 0, pre.stderr)
