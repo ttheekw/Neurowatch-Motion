@@ -8,17 +8,40 @@ sends it the cameras' compressed H.264/H.265 video; it decodes and analyses that
 answers with motion events and drawings (the boxes on the live wall). The recorder never decodes
 video for it. ONVIF camera events stay in NeuroWatch.
 
-NeuroWatch's packages don't include this plugin (since NeuroWatch 0.1.8) and NeuroWatch never
-starts it: install it from the downloads below, then add it in NeuroWatch under **Plugins → Add
-Plugin → Local** and approve its key. The installers start it automatically in **local mode**,
-with no daemon command or socket to configure; remote hosting and [access codes](#access-codes)
-are optional.
+NeuroWatch's packages don't include this plugin (since NeuroWatch 0.1.8). In NeuroWatch versions
+with one-click setup, an administrator installs it from NeuroWatch's **Plugins** page with one
+click: see [Install from NeuroWatch](#install-from-neurowatch-one-click). Otherwise install it
+from the [downloads](#download) below, then add it in NeuroWatch under **Plugins → Add Plugin →
+Local** and approve its key. Either way it runs in **local mode**, with no daemon command or
+socket to configure (one-click setup and the installers start it for you); remote hosting and
+[access codes](#access-codes) are optional.
+
+## Install from NeuroWatch (one click)
+
+In NeuroWatch versions with one-click setup:
+
+1. In NeuroWatch, open **Plugins** (administrators only).
+2. On **NeuroWatch Motion**'s card, click **Install and Enable**.
+
+NeuroWatch downloads the latest release from this repository, checks it against the release's
+signed `SHA256SUMS` (the checks in [Check a download](#check-a-download)), installs it for your
+account and starts it, then adds and approves it. It is approved only when every check passes.
+Then choose its cameras on the plugin's page.
+
+If you already installed Motion by hand, the card offers **Enable** instead, which adds and
+approves that copy. For a copy NeuroWatch installed, the card also offers **Check for Update**,
+**Update**, **Reinstall** and **Uninstall**; a copy installed by hand is updated and removed the
+way it was installed.
+
+Installing by hand and adding with **Plugins → Add Plugin → Local** still works, as do
+[remote mode](#remote-mode-optional) and [checking a download](#check-a-download) yourself.
 
 ## Download
 
-The [release workflow](.github/workflows/release.yml) builds packages with their own GStreamer
-and FFmpeg decoders. Each link below downloads that file from the latest release; to build it
-yourself instead, see [Run from source](#run-from-source).
+To install by hand (or with a NeuroWatch version without one-click setup), download the package
+for your system. The [release workflow](.github/workflows/release.yml) builds packages with
+their own GStreamer and FFmpeg decoders. Each link below downloads that file from the latest
+release; to build it yourself instead, see [Run from source](#run-from-source).
 
 | System | Download |
 |---|---|
@@ -79,13 +102,14 @@ cosign verify-blob --bundle SHA256SUMS.sigstore.json \
 ```
 
 The first command shows the file is the one the release lists; the second that the list was
-made by this repository's release workflow for a version tag.
+made by this repository's release workflow for a version tag. NeuroWatch's one-click setup makes
+both checks itself, offline, before it installs anything.
 
 ### Local mode (default)
 
 The daemon listens locally by default and is detected in **Plugins → Add Plugin → Local**; no
 address needs entering. Approve it (check the key fingerprint it prints) and choose its cameras
-there. Local discovery does not bypass the app's approval or camera-binding controls. No network
+there; one-click setup adds and approves it for you. Local discovery does not bypass the app's approval or camera-binding controls. No network
 port is opened by the installers.
 
 On Linux, `systemctl --user status nw-motion` and `journalctl --user -u nw-motion` show the
@@ -178,10 +202,13 @@ socket directories are private (0700), sockets and secret files owner-only (0600
 local named pipes and DPAPI-protected keys. QUIC binds its TLS certificate to the same plugin key.
 The host must approve that key and permissions before sending media or credentials.
 
-NeuroWatch's packages don't include Motion: install it from this repository's
-[releases](#download), then in NeuroWatch choose **Plugins → Add Plugin → Local**, which
-finds it at its default address, and approve its key. The recorder never starts or stops the
-daemon. Up to 1024 camera bindings may be attached per session, subject to actual CPU/decoder
+NeuroWatch's packages don't include Motion. In NeuroWatch versions with
+[one-click setup](#install-from-neurowatch-one-click), install it from NeuroWatch's **Plugins**
+page; otherwise install it from this repository's [releases](#download), then in NeuroWatch
+choose **Plugins → Add Plugin → Local**, which finds it at its default address, and approve its
+key. A copy you install is
+started by its installer, not by the recorder; NeuroWatch starts, updates and removes only a copy
+it installed itself. Up to 1024 camera bindings may be attached per session, subject to actual CPU/decoder
 capacity; callbacks and media are bounded.
 
 ## Access codes
@@ -323,7 +350,12 @@ The [Release workflow](.github/workflows/release.yml) builds the Windows install
 packages (x86_64 and arm64), installs each one in clean Ubuntu, Debian, Fedora and Arch
 containers, runs `--check`, serves with an access code, and only then publishes the GitHub
 Release with a signed `SHA256SUMS` ([Check a download](#check-a-download)) and the version-free
-names the download table links to. A tag with a suffix (`v0.3.0-rc.1`) is published as a
+names the download table links to. Before publishing, it checks that signature with NeuroWatch's
+own verifier (`crates/nw-release-verify` at the commit in `neurowatch.ref`), the check one-click
+setup makes, so a change in cosign or its bundle format stops the release instead of users'
+installs. The check is skipped, with a notice on the run's page, for a pre-release (one-click
+setup installs only stable releases, so the verifier accepts only `vMAJOR.MINOR.PATCH` tags) and
+if the commit in `neurowatch.ref` has no such crate. A manual run signs nothing, so it doesn't make this check. A tag with a suffix (`v0.3.0-rc.1`) is published as a
 pre-release. The containers are pulled by digest (the `digest` beside each image in the
 workflow): refresh a tag and its digest together. The pinned NeuroWatch revision is public;
 no cross-repository token is required.
