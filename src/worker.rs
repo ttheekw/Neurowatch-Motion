@@ -773,9 +773,16 @@ impl Run {
                 );
                 return;
             };
+            let board_note = decoding::h265_board_note(
+                self.settings.decoder,
+                format.codec,
+                &pick,
+                &self.failed_decoders,
+                decoding::board(),
+            );
             self.decoder_note = match (self.gave_up, pick.note) {
                 (Some(element), _) => Some(decoding::gave_up_note(element, !pick.hardware)),
-                (None, note) => note,
+                (None, note) => board_note.or(note),
             };
             let gpu = if pick.hardware {
                 scaling::plan(

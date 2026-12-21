@@ -62,7 +62,8 @@ in Ubuntu 22.04, Debian 12/13 and Fedora containers; 64-bit Raspberry Pi OS (boo
 tried on a Pi. For a camera's **V4L2 (ARM boards)** decoder the Linux packages carry GStreamer's V4L2
 decoders: the stateful `v4l2h264dec`/`v4l2h265dec` (a Raspberry Pi 4's H.264), and the stateless
 `v4l2slh264dec`/`v4l2slh265dec` (a Pi 4's or Pi 5's H.265) when the bundled GStreamer was built with them
-(`--check` lists the ones found).
+(`--check` lists the ones found). The releases' GStreamer has no stateless ones yet, so a Raspberry Pi 4 or 5
+decodes H.265 on the CPU, and the camera's status says so: H.264 uses less of the processor.
 
 ### Install
 
