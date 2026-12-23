@@ -93,39 +93,42 @@ fn config_schema() -> serde_json::Value {
     json!({
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
+        // How sensitive and where come first; `x-nw-section` folds the rest away.
+        "x-nw-order": ["sensitivity", "zones", "thresholds", "thresholds_area_percent",
+                       "thresholds_pixel_change", "min_duration_sec", "cooldown_sec", "low_cpu", "decoder"],
         "properties": {
             "sensitivity": {"type": "integer", "minimum": 1, "maximum": 10, "default": 5,
                             "title": "Sensitivity",
-                            "description": "Higher notices smaller changes, and gives more false alarms from rain, shadows or leaves. It sets the two thresholds below unless Thresholds is Custom."},
-            // Keys sort right after "sensitivity" (the form follows key order).
+                            "description": "Higher notices smaller changes, and gives more false alarms from rain, shadows or leaves. Your own thresholds, under Exact thresholds, replace it."},
+            // Older recorders have no sections: these keys sort right after "sensitivity".
             "thresholds": {
                 "enum": ["sensitivity", "custom"], "default": "sensitivity",
                 "x-nw-labels": {"sensitivity": "From sensitivity", "custom": "Custom"},
-                "title": "Thresholds",
+                "title": "Thresholds", "x-nw-section": "Exact thresholds",
                 "description": "Motion is reported when enough of the watched area changes, and a pixel counts as changed when its brightness differs enough from the scene Motion has learned. From sensitivity: the sensitivity sets both (at 5: 6% of the area, 18 brightness levels; at 10: 2% and 8). Custom: the two values below are used instead, and the sensitivity is not."
             },
             "thresholds_area_percent": {
                 "type": "number", "minimum": 0.5, "maximum": 50, "default": 6,
-                "title": "Moving area, % (Custom)",
+                "title": "Moving area, % (Custom)", "x-nw-section": "Exact thresholds",
                 "description": "How much of the watched area must change before it counts as motion: your watched areas, or the whole picture without any. Motion divides the picture into a grid of 16 by 9 cells, and a cell counts as changed when a fifth of its pixels changed, so in a watched area of about 100 cells each cell is about 1%. A person far away, or a small animal, often changes only 1 or 2 cells: lower this to catch them, or watch a smaller area. Lower also means more false alarms. From sensitivity it is 10% minus 0.8% per sensitivity step (6% at 5, 2% at 10). The analysis layer shows the score next to what it needs."
             },
             "thresholds_pixel_change": {
                 "type": "integer", "minimum": 2, "maximum": 100, "default": 18,
-                "title": "Pixel change, brightness levels (Custom)",
+                "title": "Pixel change, brightness levels (Custom)", "x-nw-section": "Exact thresholds",
                 "description": "How many brightness levels (of 255) a pixel must differ from the learned scene to count as changed. Lower notices faint or dark movement, and also more camera noise, rain and shadows. From sensitivity it is 28 minus 2 per sensitivity step (18 at 5, 8 at 10)."
             },
             "cooldown_sec": {"type": "number", "minimum": 0, "maximum": 600, "default": 10,
-                             "title": "Ends after quiet (seconds)",
+                             "title": "Ends after quiet (seconds)", "x-nw-section": "Event timing",
                              "description": "An event ends once nothing has moved for this long. Shorter splits a long visit into several events."},
             "min_duration_sec": {"type": "number", "minimum": 0, "maximum": 60, "default": 0.5,
-                                 "title": "Minimum duration (seconds)",
+                                 "title": "Minimum duration (seconds)", "x-nw-section": "Event timing",
                                  "description": "Movement shorter than this is ignored, such as a flash of light."},
-            "low_cpu": {"type": "boolean", "default": false, "title": "Keyframes only (low CPU)",
+            "low_cpu": {"type": "boolean", "default": false, "title": "Keyframes only (low CPU)", "x-nw-section": "Speed and hardware",
                         "description": "Looks at about one picture every one or two seconds. Uses far less processing, and can miss quick movement."},
             "decoder": {
                 "enum": decoder_values, "default": "auto", "x-nw-labels": decoder_labels,
                 "x-nw-widget": "nw:decoder",
-                "title": "Video decoder",
+                "title": "Video decoder", "x-nw-section": "Speed and hardware",
                 "description": "What decodes this camera's video. Automatic and hardware decoders leave more of the processor free; a choice that cannot be used here falls back to the CPU, and the status says so."
             },
             "zones": {
