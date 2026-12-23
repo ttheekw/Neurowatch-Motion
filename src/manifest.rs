@@ -16,7 +16,7 @@ pub const DEBUG: &str = "debug";
 pub fn manifest() -> Manifest {
     Manifest {
         id: PLUGIN_ID.into(),
-        name: "Motion detection".into(),
+        name: "NeuroWatch Motion".into(),
         vendor: "NeuroWatch".into(),
         version: env!("CARGO_PKG_VERSION").into(),
         protocol: PROTOCOL_VERSION,
@@ -208,5 +208,10 @@ mod tests {
             .expect("uses NeuroWatch's pictures");
         assert_eq!((decoded.min_width, decoded.min_height), (0, 0));
         assert_eq!(manifest().media.video.stream, StreamChoice::Sub);
+    }
+
+    #[test]
+    fn it_has_the_name_neurowatch_lists_it_under() {
+        assert_eq!(manifest().name, "NeuroWatch Motion");
     }
 }
