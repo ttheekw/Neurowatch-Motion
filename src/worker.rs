@@ -6,6 +6,7 @@ use crate::decoding::{self, RunningFailures};
 use crate::detector::{Detector, HEIGHT, WIDTH};
 use crate::drawing;
 use crate::manifest::{DEBUG, DETECTIONS};
+use crate::rate::{self, RateWatch};
 use crate::scaling::{self, GpuScale, Scaler};
 use crate::schedule::{self, Moment};
 use crate::settings::MotionSettings;
@@ -40,6 +41,8 @@ const STATUS_EVERY: Duration = Duration::from_secs(2);
 const DRAWING_TTL_MS: u32 = 1500;
 /// How often the camera's times are compared with the clock.
 const SCHEDULE_EVERY: Duration = Duration::from_secs(1);
+/// What helps when a camera is analysed too seldom ([`RateWatch`]).
+const FASTER: &str = "This computer may be too busy, or the camera sends fewer pictures.";
 /// A decoder that failed is rebuilt after this pause, from a keyframe.
 const RETRY_AFTER: Duration = Duration::from_secs(3);
 /// A hardware decoder with no picture to show for itself after this long has
@@ -565,6 +568,7 @@ struct Run {
     measured: u64,
     meter: Instant,
     fps: f32,
+    rate: RateWatch,
     reported: Instant,
 }
 
@@ -615,6 +619,7 @@ impl Run {
             measured: 0,
             meter: now,
             fps: 0.0,
+            rate: RateWatch::default(),
             reported: now - STATUS_EVERY,
         }
     }
@@ -1021,6 +1026,7 @@ impl Run {
         self.picture_seq = seq;
         self.frames += 1;
         self.measured += 1;
+        self.rate.note(Instant::now());
         self.detail = if self.raw_layout.is_none() {
             let notes: Vec<&str> = [&self.decoder_note, &self.scaler_note]
                 .into_iter()
@@ -1154,6 +1160,25 @@ impl Run {
         }
     }
 
+    /// The warning while this camera is analysed less often than its settings
+    /// ask at least.
+    fn too_slow(&mut self) -> Option<String> {
+        let now = Instant::now();
+        match self.state {
+            BindingState::Running if !self.settings.low_cpu => {
+                self.rate.warning(self.settings.min_fps, FASTER, now)
+            }
+            BindingState::Waiting => {
+                self.rate.idle(now);
+                None
+            }
+            _ => {
+                self.rate.reset();
+                None
+            }
+        }
+    }
+
     fn report(&mut self) {
         let elapsed = self.meter.elapsed();
         if elapsed >= Duration::from_secs(1) {
@@ -1184,11 +1209,12 @@ impl Run {
                     )
                 })
         };
+        let slow = self.too_slow();
         let status = Status {
             bindings: vec![BindingStatus {
                 binding: self.binding,
                 state: self.state,
-                detail: self.detail.clone(),
+                detail: rate::with_notes(slow, self.detail.as_deref()),
                 fps: self.fps,
                 // No rate to hold to: only hosted plugins report a target.
                 target_fps: None,

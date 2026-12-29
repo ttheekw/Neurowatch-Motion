@@ -61,6 +61,8 @@ pub struct MotionSettings {
     /// Decode independently decodable pictures only. Short movements between
     /// keyframes may be missed; normal analysis remains the default.
     pub low_cpu: bool,
+    /// Fewer pictures a second than this are a warning (0: never).
+    pub min_fps: f32,
     /// What decodes the camera's video (Automatic: the first hardware decoder
     /// that works here, else the CPU).
     pub decoder: crate::decoding::DecoderChoice,
@@ -84,6 +86,7 @@ impl Default for MotionSettings {
             cooldown_sec: 10.0,
             min_duration_sec: 0.5,
             low_cpu: false,
+            min_fps: 3.0,
             decoder: crate::decoding::DecoderChoice::default(),
             zones: vec![],
             schedule: crate::schedule::Schedule::default(),
@@ -139,6 +142,9 @@ pub fn validate(value: &serde_json::Value) -> Result<MotionSettings, String> {
         return Err("Motion sensitivity must be 1–10, cooldown 0–600 seconds and minimum duration 0–60 seconds".into());
     }
     settings.schedule.validate()?;
+    if !settings.min_fps.is_finite() || !(0.0..=5.0).contains(&settings.min_fps) {
+        return Err("The minimum must be 0–5 pictures a second".into());
+    }
     if !settings.thresholds_area_percent.is_finite()
         || !(0.5..=50.0).contains(&settings.thresholds_area_percent)
         || !(2..=100).contains(&settings.thresholds_pixel_change)
@@ -187,6 +193,9 @@ mod tests {
 
     #[test]
     fn the_decoder_is_a_setting_and_an_unknown_one_is_refused() {
+        assert_eq!(MotionSettings::default().min_fps, 3.0);
+        assert!(validate(&json!({"min_fps": 0})).is_ok());
+        assert!(validate(&json!({"min_fps": 6})).is_err());
         let chosen = validate(&json!({"decoder": "nvdec"})).unwrap();
         assert_eq!(chosen.decoder, crate::decoding::DecoderChoice::Nvdec);
         assert!(validate(&json!({"decoder": "quantum"})).is_err());

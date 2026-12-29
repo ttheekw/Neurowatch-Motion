@@ -95,7 +95,7 @@ fn config_schema() -> serde_json::Value {
         "type": "object",
         // How sensitive and where come first; `x-nw-section` folds the rest away.
         "x-nw-order": ["sensitivity", "zones", "thresholds", "thresholds_area_percent",
-                       "thresholds_pixel_change", "min_duration_sec", "cooldown_sec", "low_cpu", "decoder"],
+                       "thresholds_pixel_change", "min_duration_sec", "cooldown_sec", "min_fps", "low_cpu", "decoder"],
         "properties": {
             "sensitivity": {"type": "integer", "minimum": 1, "maximum": 10, "default": 5,
                             "title": "Sensitivity",
@@ -123,6 +123,9 @@ fn config_schema() -> serde_json::Value {
             "min_duration_sec": {"type": "number", "minimum": 0, "maximum": 60, "default": 0.5,
                                  "title": "Minimum duration (seconds)", "x-nw-section": "Event timing",
                                  "description": "Movement shorter than this is ignored, such as a flash of light."},
+            "min_fps": {"type": "number", "minimum": 0, "maximum": 5, "default": 3,
+                        "title": "Warn below (pictures per second)", "x-nw-section": "Speed and hardware",
+                        "description": "Motion looks at five pictures a second. The camera is shown as slow while fewer than this are analysed, averaged over half a minute; 0 never warns. Not used with keyframes only."},
             "low_cpu": {"type": "boolean", "default": false, "title": "Keyframes only (low CPU)", "x-nw-section": "Speed and hardware",
                         "description": "Looks at about one picture every one or two seconds. Uses far less processing, and can miss quick movement."},
             "decoder": {

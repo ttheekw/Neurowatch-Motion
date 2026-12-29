@@ -286,6 +286,12 @@ smaller area. The analysis layer shows the score next to what it needs. Exclude 
 on-screen clock with an ignored zone: it changes every second and counts as motion. The motion browser dashboard uses the host SDK's camera picker, live view,
 zone editor and event list. Plugin pages are authenticated and sandboxed by NeuroWatch.
 
+### A camera analysed too seldom
+
+Motion looks at five pictures a second. Below **Warn below (pictures per second)** (`min_fps`, 3 by
+default, averaged over half a minute) NeuroWatch shows the camera as slow: this computer is too busy,
+or the camera sends fewer pictures. 0 never warns, and keyframes only (low CPU) is not measured.
+
 ### When it runs
 
 Each camera's settings have **When it runs**: *Always* (the default), or *Only at chosen times*.
