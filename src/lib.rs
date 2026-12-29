@@ -16,6 +16,7 @@ pub mod gstreamer_runtime;
 pub mod manifest;
 pub mod memory;
 pub mod scaling;
+pub mod schedule;
 pub mod server;
 pub mod settings;
 pub mod worker;

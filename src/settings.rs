@@ -68,6 +68,9 @@ pub struct MotionSettings {
     /// dropped; [`validate`] refuses them in user input instead.
     #[serde(alias = "exclusion_zones", deserialize_with = "deserialize_zones")]
     pub zones: Vec<Zone>,
+    /// When it runs: always, or at chosen times of the week.
+    #[serde(flatten)]
+    pub schedule: crate::schedule::Schedule,
 }
 
 impl Default for MotionSettings {
@@ -83,6 +86,7 @@ impl Default for MotionSettings {
             low_cpu: false,
             decoder: crate::decoding::DecoderChoice::default(),
             zones: vec![],
+            schedule: crate::schedule::Schedule::default(),
         }
     }
 }
@@ -134,6 +138,7 @@ pub fn validate(value: &serde_json::Value) -> Result<MotionSettings, String> {
     {
         return Err("Motion sensitivity must be 1–10, cooldown 0–600 seconds and minimum duration 0–60 seconds".into());
     }
+    settings.schedule.validate()?;
     if !settings.thresholds_area_percent.is_finite()
         || !(0.5..=50.0).contains(&settings.thresholds_area_percent)
         || !(2..=100).contains(&settings.thresholds_pixel_change)
@@ -185,6 +190,22 @@ mod tests {
         let chosen = validate(&json!({"decoder": "nvdec"})).unwrap();
         assert_eq!(chosen.decoder, crate::decoding::DecoderChoice::Nvdec);
         assert!(validate(&json!({"decoder": "quantum"})).is_err());
+    }
+
+    #[test]
+    fn a_camera_can_run_at_chosen_times_and_always_does_without() {
+        assert_eq!(
+            validate(&json!({})).unwrap().schedule,
+            crate::schedule::Schedule::default()
+        );
+        let times =
+            json!({"schedule": "times", "schedule_sat": "all_day", "schedule_from": "08:30"});
+        let settings = validate(&times).unwrap();
+        assert_eq!(settings.schedule.schedule, crate::schedule::Mode::Times);
+        let saved = serde_json::to_value(&settings).unwrap();
+        assert_eq!(saved["schedule_from"], "08:30", "beside the other settings");
+        assert!(validate(&json!({"schedule": "sometimes"})).is_err());
+        assert!(validate(&json!({"schedule_from": "8"})).is_err());
     }
 
     #[test]

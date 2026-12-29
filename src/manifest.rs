@@ -90,7 +90,7 @@ fn config_schema() -> serde_json::Value {
         .iter()
         .map(|(value, label)| ((*value).to_owned(), json!(label)))
         .collect();
-    json!({
+    let mut schema = json!({
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         // How sensitive and where come first; `x-nw-section` folds the rest away.
@@ -146,7 +146,9 @@ fn config_schema() -> serde_json::Value {
                 }
             }
         }
-    })
+    });
+    crate::schedule::describe(&mut schema);
+    schema
 }
 
 #[cfg(test)]

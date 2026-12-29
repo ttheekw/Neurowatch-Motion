@@ -286,6 +286,23 @@ smaller area. The analysis layer shows the score next to what it needs. Exclude 
 on-screen clock with an ignored zone: it changes every second and counts as motion. The motion browser dashboard uses the host SDK's camera picker, live view,
 zone editor and event list. Plugin pages are authenticated and sandboxed by NeuroWatch.
 
+### When it runs
+
+Each camera's settings have **When it runs**: *Always* (the default), or *Only at chosen times*,
+with one start and one stop time and, for each day, *At these times*, *All day* or *Off*. For
+example, 18:00 until 08:00 on weekdays and *All day* on Saturday and Sunday. A stop earlier than
+the start is on the next morning and belongs to the day it started on. Times are quarters of an
+hour on the clock of the computer the plugin runs on, daylight saving included. That matters when
+the plugin runs on another computer than NeuroWatch, or NeuroWatch is set to another time zone.
+
+Outside its times a camera's video is neither decoded nor analysed: an open event ends, and there
+are no new events, alerts or drawings. NeuroWatch goes on recording; a camera that keeps only
+events keeps all its video meanwhile, unless something else detects events on it. The plugin's
+status is then `waiting`, with the detail "Paused until 22:00". Without shared pictures, analysis
+starts again at the camera's first keyframe after the start time.
+
+### Drawings and pictures
+
 Two layers: `detections` shows the moving area/score (wall default); `debug` shows changed blocks,
 zones and analysis metrics. Drawings expire after 1.5 seconds and clear on detach/loss. Events
 close when a session is lost; NeuroWatch reconnects with 2/5/10/30 second backoff.
