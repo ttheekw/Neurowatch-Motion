@@ -1,8 +1,7 @@
 # First CPU algorithm comparison
 
-2026-11-01. This completes the first reference-backed comparison proposed in
-[`motion-analysis-quality.md`](../../motion-analysis-quality.md). It provides a
-working evaluator and measured results, not a production backend replacement.
+2026-11-01. A comparison of published motion algorithms with NeuroWatch Motion's
+detector: a working evaluator and measured results.
 
 ## Outcome
 
