@@ -160,7 +160,7 @@ mod tests {
 
     #[test]
     fn the_thresholds_are_settings_explained_beside_the_sensitivity() {
-        // The user's choice (2026-11-23): the thresholds the sensitivity sets
+        // The thresholds the sensitivity sets
         // are settings of their own, described in the settings form.
         let schema = config_schema();
         let properties = schema["properties"].as_object().unwrap();
