@@ -89,6 +89,11 @@ that installed copy; upgrades preserve its identity.
 `nw-motion\bin\nw-motion.exe` on Windows. These are the manual option and do not install startup
 entries. `nw-motion --check` checks the bundled decoders.
 
+**Docker:** `ghcr.io/ttheekw/neurowatch-motion` (also `neurowatch/neurowatch-motion` on Docker Hub), for 64-bit
+PC and ARM. It runs beside the NeuroWatch container and shares a private socket folder with it;
+NeuroWatch's [Compose file](https://github.com/ttheekw/Neurowatch/blob/main/docker/compose.yml)
+sets both up ([guide](https://github.com/ttheekw/Neurowatch/blob/main/docs/docker.md#motion-and-object-detection)).
+
 ### Check a download
 
 `SHA256SUMS` lists every file of a release, and the release workflow signs it with
